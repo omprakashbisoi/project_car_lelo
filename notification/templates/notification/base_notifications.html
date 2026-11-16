@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+
+<link rel="stylesheet" href=" {% static "notification/css/base_notifications.css" %} ">
+
+<div class="np">
+
+    <div class="np-header">
+        <div class="np-header-left">
+            <div class="np-title">
+                <span class="bell-icon">🔔</span> Notifications
+            </div>
+            {% if unread_count > 0 %}
+                <span class="unread-chip">● {{ unread_count }} new</span>
+            {% endif %}
+        </div>
+        {% if unread_count > 0 %}
+        <form method="post" action="{% url 'notification:mark_as_read' %}">
+            {% csrf_token %}
+            <button type="submit" class="mark-btn">Mark all read</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <div class="np-tabs">
+        <button id="tab-buyer" class="np-tab active" onclick="showTab('buyer')">
+            🛒 My Requests <span class="tc">{{ buyer_notifications|length }}</span>
+        </button>
+        <button id="tab-seller" class="np-tab" onclick="showTab('seller')">
+            🚗 My Listings <span class="tc">{{ seller_notifications|length }}</span>
+        </button>
+    </div>
+
+    <div id="sec-buyer" class="np-section">
+        {% if buyer_notifications %}
+            {% include 'notification/buyer_notifications.html' %}
+        {% else %}
+            <div class="np-empty">
+                <span class="np-empty-icon">📭</span>
+                <p>No activity yet</p>
+                <span>Responses from sellers will show up here</span>
+            </div>
+        {% endif %}
+    </div>
+
+    <div id="sec-seller" class="np-section hidden">
+        {% if seller_notifications %}
+            {% include 'notification/seller_notifications.html' %}
+        {% else %}
+            <div class="np-empty">
+                <span class="np-empty-icon">🏷️</span>
+                <p>No requests yet</p>
+                <span>Buyer requests for your cars will show up here</span>
+            </div>
+        {% endif %}
+    </div>
+
+</div>
+
+<script>
+function showTab(tab) {
+    ['buyer', 'seller'].forEach(function(t) {
+        document.getElementById('sec-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+    });
+}
+</script>
+
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block content %}
+<div class="container py-4" style="max-width: 600px;">
+    <h3 class="text-center mb-4">Edit Car Details</h3>
+
+    <div class="card shadow-sm p-4">
+        <form action="{% url 'edit_car' car.id %}" method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <h5 class="mb-3 text-primary">Vehicle Information</h5>
+            {{ car_form|crispy }}
+
+            <h5 class="mt-4 mb-3 text-primary">Location Information</h5>
+            {{ location_form|crispy }}
+
+            <div class="mt-4 d-flex justify-content-between">
+                <a href="{% url 'detail_view' %}" class="btn btn-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">Update Car</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'seller/css/dashboard.css' %}">
+
+<div class="row dashboard-container">
+
+    <!-- SIDEBAR -->
+    {% include "seller/dashboard/sidebar.html" %}
+
+    <!-- MAIN CONTENT -->
+    <div class="col-md-9">
+
+        <!-- HEADER -->
+        <div class="dashboard-header">
+            <h3>Dashboard Overview</h3>
+            <div class="user-info">
+                Logged in as <b>{{ request.user.username }}</b>
+            </div>
+        </div>
+
+        <!-- STATS CARDS -->
+        <div class="row g-4">
+
+            <!-- TOTAL CARS -->
+            <div class="col-md-6">
+                <div class="stats-card card-total">
+                    <div class="stats-title">Total Cars</div>
+                    <div class="stats-value">{{ car_count }}</div>
+                    <div class="stats-footer">All listed vehicles</div>
+
+                    <i class="fa-solid fa-car stats-icon"></i>
+                </div>
+            </div>
+
+            <!-- SOLD CARS -->
+            <div class="col-md-6">
+                <div class="stats-card card-sold">
+                    <div class="stats-title">Cars Sold</div>
+                    <div class="stats-value">{{ sold_car_count }}</div>
+                    <div class="stats-footer">Completed sales</div>
+
+                    <i class="fa-solid fa-check-circle stats-icon"></i>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static "buyer/css/car_detail_view_p.css" %}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+
+
+{{ is_user_authenticated|json_script:"auth-data" }}
+{{ is_wishlisted|json_script:"wishlist-state" }}
+
+<div class="detail-page">
+
+  <!-- BREADCRUMB -->
+  <div class="breadcrumb-row">
+    <a href="/">Home</a>
+    <i class="bi bi-chevron-right"></i>
+    <a href="/buyer/">Listings</a>
+    <i class="bi bi-chevron-right"></i>
+    <span>{{ car.brand }} {{ car.car_model }}</span>
+  </div>
+
+  <div class="detail-grid">
+
+    <!-- ===== LEFT: IMAGES ===== -->
+    <div class="image-card">
+
+      <!-- WISHLIST -->
+       {% if not car.is_sold %}
+      <div class="wishlist-wrap">
+        <button class="wishlist-btn" type="button" aria-label="Wishlist" onclick="toggleWishlist()">
+          {% if is_wishlisted %}
+            <i id="wishlistIcon" class="bi bi-heart-fill"></i>
+          {% else %}
+            <i id="wishlistIcon" class="bi bi-heart"></i>
+          {% endif %}
+        </button>
+      </div>
+      {% endif %}
+
+      <!-- MAIN IMAGE -->
+      <div class="main-img-wrap" onclick="openLightbox()">
+        {% if first_image and first_image.car_image %}
+          <img id="mainImage" src="{{ first_image.car_image.url }}" alt="{{ car.brand }} {{ car.car_model }}">
+        {% else %}
+          <img id="mainImage" src="{% static 'images/car-hero.jpg' %}" alt="No Image">
+        {% endif %}
+        <div class="img-counter" id="imgCounter">
+          <i class="bi bi-images"></i> {% if imgs %}1 / {{ imgs|length }}{% else %}0 / 0{% endif %}
+        </div>
+      </div>
+
+      <!-- THUMBNAILS -->
+      <div class="thumb-row">
+        {% for img in imgs %}
+          {% if img.car_image %}
+            <img src="{{ img.car_image.url }}"
+                 class="thumb-img {% if forloop.first %}active{% endif %}"
+                 onclick="changeImage(this, {{ forloop.counter }}, {{ imgs|length }})"
+                 alt="Image {{ forloop.counter }}">
+          {% endif %}
+        {% endfor %}
+      </div>
+
+    </div>
+
+    <!-- ===== RIGHT COLUMN ===== -->
+    <div class="right-col">
+
+      <!-- DETAILS CARD -->
+      <div class="details-card">
+
+        <div class="car-badge">
+          <i class="bi bi-patch-check-fill"></i> Car Lelo Verified
+        </div>
+
+        <div class="car-name">{{ car.brand }} {{ car.car_model }}</div>
+        <div class="car-year">{{ car.year }} &bull; {{ car.variant }}</div>
+
+        <div class="tags-row">
+          <span class="spec-tag"><i class="bi bi-speedometer2"></i> {{ car.kilometers }} km</span>
+          <span class="spec-tag"><i class="bi bi-gear"></i> Manual</span>
+          <span class="spec-tag"><i class="bi bi-fuel-pump"></i> {{ car.fuel_type }}</span>
+        </div>
+
+        <div class="location-row">
+          <i class="bi bi-geo-alt-fill"></i>
+          {{ car.car_location }}
+        </div>
+
+      </div>
+
+      <!-- PRICE CARD -->
+      <div class="price-card">
+
+        <div class="price-label">Asking Price</div>
+        <div class="price-val">₹ {{ car.price }}</div>
+        <div class="price-note">Inclusive of all charges</div>
+
+        <div class="sep"></div>
+
+        {% if car.is_sold %}
+          <button class="btn-sold" disabled>
+            <i class="bi bi-x-circle"></i> Sold Out
+          </button>
+        {% else %}
+          <button class="btn-contact" type="button" onclick="sendContactRequest()">
+            <i class="bi bi-telephone-fill"></i> Contact Seller
+          </button>
+        {% endif %}
+
+        <div class="seller-note">
+          <i class="bi bi-shield-check"></i> Safe &amp; Verified Transaction
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ===== LIGHTBOX ===== -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close" onclick="closeLightbox()">
+    <i class="bi bi-x-lg"></i>
+  </button>
+  <img id="lightboxImg" src="" alt="Full view">
+</div>
+
+<script>
+  const carId = {{ car.id }};
+  const isAuthenticated = JSON.parse(document.getElementById("auth-data").textContent || "false");
+  let isWishlisted = JSON.parse(document.getElementById("wishlist-state").textContent || "false");
+
+  function getCookie(name) {
+    const cookieValue = `; ${document.cookie}`;
+    const parts = cookieValue.split(`; ${name}=`);
+    if (parts.length === 2) {
+      return parts.pop().split(";").shift();
+    }
+    return "";
+  }
+
+  function requireLogin() {
+    if (!isAuthenticated) {
+      window.location.href = "{% url 'login' %}";
+      return false;
+    }
+    return true;
+  }
+
+  async function toggleWishlist() {
+    if (!requireLogin()) return;
+
+    const response = await fetch(`/api/wishlist/${carId}/`, {
+      method: "POST",
+      headers: {
+        "X-CSRFToken": getCookie("csrftoken"),
+      },
+      credentials: "same-origin",
+    });
+
+    if (!response.ok) return;
+
+    const data = await response.json();
+    isWishlisted = data.wished;
+    const icon = document.getElementById("wishlistIcon");
+    icon.classList.toggle("bi-heart-fill", isWishlisted);
+    icon.classList.toggle("bi-heart", !isWishlisted);
+  }
+
+  async function sendContactRequest() {
+    if (!requireLogin()) return;
+
+    const response = await fetch(`/api/notification/create/${carId}/contact_request/`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": getCookie("csrftoken"),
+      },
+      credentials: "same-origin",
+      body: JSON.stringify({ message: "Interested in this car" }),
+    });
+
+    if (response.ok) {
+      window.location.href = "{% url 'notification:base_notifications' %}";
+    }
+  }
+
+  // Thumbnail switch
+  function changeImage(el, index, total) {
+    var main = document.getElementById('mainImage');
+    main.src = el.src;
+    document.getElementById('lightboxImg').src = el.src;
+    document.querySelectorAll('.thumb-img').forEach(function(t) {
+      t.classList.remove('active');
+    });
+    el.classList.add('active');
+    document.getElementById('imgCounter').innerHTML =
+      '<i class="bi bi-images"></i> ' + index + ' / ' + total;
+  }
+
+  // Lightbox
+  function openLightbox() {
+    var src = document.getElementById('mainImage').src;
+    document.getElementById('lightboxImg').src = src;
+    document.getElementById('lightbox').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeLightbox() {
+    document.getElementById('lightbox').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  // ESC to close lightbox
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeLightbox();
+  });
+
+  // Set first thumb active and init lightbox src
+  var firstThumb = document.querySelector('.thumb-img');
+  if (firstThumb) {
+    document.getElementById('lightboxImg').src = firstThumb.src;
+  }
+</script>
+
+{% endblock %}

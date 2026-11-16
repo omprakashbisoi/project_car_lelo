@@ -1,0 +1,51 @@
+{% load static %}
+<link rel="stylesheet" href=" {% static "notification/css/buyer_notifications.css" %} ">
+
+{% for notif in buyer_notifications %}
+<div class="bn-card {% if not notif.is_read %}unread{% endif %}">
+    <div class="bn-inner">
+
+        <div class="bn-icon {% if notif.request_type == 'contact_shared' %}type-contact{% else %}type-buy{% endif %}">
+            {% if notif.request_type == 'contact_shared' %}📞
+            {% elif notif.request_type == 'buy_confirmation' %}✅
+            {% endif %}
+        </div>
+
+        <div class="bn-body">
+
+            <div class="bn-top">
+                <div class="bn-car">{{ notif.car.brand }} {{ notif.car.car_model }}</div>
+                <span class="bn-time">{{ notif.created_at|timesince }} ago</span>
+            </div>
+
+            <div class="bn-msg">{{ notif.message }}</div>
+
+            {% if notif.request_type == 'contact_shared' %}
+                <div class="bn-contact">
+                    <span class="bn-contact-ico">📧</span>
+                    <div>
+                        <span class="bn-contact-label">Seller Contact</span>
+                        <span class="bn-contact-email">{{ notif.seller.email }}</span>
+                    </div>
+                </div>
+                <div class="bn-actions">
+                    {% if notif.car.id in buy_request_car_ids %}
+                        <span class="bn-sent">✅ Buy request already sent</span>
+                    {% else %}
+                        <a href="{% url 'notification:buy_request' notif.car.id %}" class="bn-btn">
+                            🚗 Send Buy Request
+                        </a>
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            {% if notif.request_type == 'buy_confirmation' %}
+                <div class="bn-success">
+                    🎉 &nbsp;Seller accepted your buy request — deal confirmed!
+                </div>
+            {% endif %}
+
+        </div>
+    </div>
+</div>
+{% endfor %}

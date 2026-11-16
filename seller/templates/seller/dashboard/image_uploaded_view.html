@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'seller/css/image_upload_view.css' %}">
+
+<div class="container mt-4">
+    <h3 class="page-title">Car Image Gallery</h3>
+
+    {% for car in cars %}
+
+    <div class="car-card">
+
+        <!-- HEADER -->
+        <div class="car-header">
+            <h5>{{ car.brand }} - {{ car.car_model }}</h5>
+
+            <a href="{% url 'image_upload' car.id %}" class="btn btn-upload text-white">
+                + Upload Image
+            </a>
+        </div>
+
+        <!-- IMAGES GRID -->
+        <div class="row g-3">
+
+            {% for image in car.images.all %}
+
+            <div class="col-6 col-md-4 col-lg-3">
+
+                <div class="image-card">
+
+                    {% if image.car_image %}
+                    <img src="{{ image.car_image.url }}">
+                    {% else %}
+                    <div class="bg-secondary text-white d-flex align-items-center justify-content-center" style="height: 150px;">No Image</div>
+                    {% endif %}
+
+                    <!-- TYPE BADGE -->
+                    <span class="badge bg-dark image-badge">
+                        {{ image.img_type|title }}
+                    </span>
+
+                    <!-- ACTIONS -->
+                    <div class="image-actions">
+
+                        <a href="{% url 'uploded_image_edit' image.id %}" 
+                           class="btn btn-warning btn-sm">
+                            Edit
+                        </a>
+
+                        <form action="{% url 'uploded_image_delete' image.id %}" method="POST">
+                            {% csrf_token %}
+                            <button class="btn btn-danger btn-sm">
+                                Delete
+                            </button>
+                        </form>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            {% empty %}
+
+            <div class="col-12">
+                <div class="empty-state">
+                    No images uploaded for this car
+                </div>
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+    </div>
+
+    {% endfor %}
+
+</div>
+
+{% endblock %}
