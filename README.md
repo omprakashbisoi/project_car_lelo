@@ -4,18 +4,6 @@ Modern, production-ready REST API backend for **CarLelo** (Used-Car Marketplace)
 
 ## Quick Start (Local Development)
 
-```bash
-cd backend
-cp .env.example .env
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# Linux/Mac: source .venv/bin/activate
-pip install -r requirements/base.txt
-python manage.py migrate
-python manage.py seed_catalog
-python manage.py runserver
-```
-
 ## API Documentation
 - Swagger UI: `/api/v1/docs/`
 - ReDoc: `/api/v1/redoc/`
