@@ -1,3 +1,9 @@
+# Local tools & Node
+.tools/
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+
 # Python & Virtualenv
 __pycache__/
 *.py[cod]
