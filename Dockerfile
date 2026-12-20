@@ -1,34 +1,27 @@
-FROM python:3.12-slim
+FROM python:3.13-slim
 
-# Prevent Python from writing .pyc and enable unbuffered logging
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
+ENV DJANGO_SETTINGS_MODULE=config.settings.prod
 ENV PORT=8000
 
 WORKDIR /app
 
-# Install system dependencies for Pillow and PyMySQL / MySQL client
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
-    libpq-dev \
     libjpeg-dev \
     zlib1g-dev \
     libpng-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Install python dependencies
-COPY requirements.txt /app/
+COPY backend/requirements/base.txt /app/requirements/base.txt
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
+    pip install --no-cache-dir -r /app/requirements/base.txt
 
-# Copy project files
-COPY . /app/
+COPY backend/ /app/
 
-# Collect static files during build
 RUN python manage.py collectstatic --noinput || true
 
-# Expose port
 EXPOSE 8000
 
-# Run gunicorn
-CMD ["sh", "-c", "gunicorn car_lelo_main.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers 3"]
+CMD ["sh", "-c", "daphne -b 0.0.0.0 -p ${PORT:-8000} config.asgi:application"]

@@ -1,9 +1,9 @@
-version: '3.8'
+version: "3.8"
 
 services:
   db:
     image: mysql:8.0
-    container_name: car_lelo_mysql
+    container_name: carlelo_v2_mysql
     restart: always
     environment:
       MYSQL_DATABASE: car_lelo_db_customize
@@ -11,22 +11,23 @@ services:
     ports:
       - "3306:3306"
     volumes:
-      - mysql_data:/var/lib/mysql
+      - mysql_v2_data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
       interval: 5s
       timeout: 5s
       retries: 10
 
-  web:
+  backend:
     build: .
-    container_name: car_lelo_web
+    container_name: carlelo_v2_api
     restart: always
     ports:
       - "8000:8000"
     environment:
+      - DJANGO_SETTINGS_MODULE=config.settings.dev
+      - SECRET_KEY=dev-secret-key-change-in-production
       - DEBUG=True
-      - SECRET_KEY=django-insecure-car-lelo-secret-key-change-in-production-2026
       - ALLOWED_HOSTS=*
       - DB_NAME=car_lelo_db_customize
       - DB_USER=root
@@ -37,7 +38,7 @@ services:
       db:
         condition: service_healthy
     volumes:
-      - ./media:/app/media
+      - ./backend/media:/app/media
 
 volumes:
-  mysql_data:
+  mysql_v2_data:
