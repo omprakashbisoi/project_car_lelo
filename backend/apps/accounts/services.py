@@ -3,17 +3,26 @@
 from datetime import timedelta
 import logging
 import secrets
+import smtplib
 
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db.models import Q
 from django.utils import timezone
-from rest_framework.exceptions import Throttled, ValidationError
+from rest_framework.exceptions import APIException, Throttled, ValidationError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import CustomUser, VerificationOTP
 
 logger = logging.getLogger(__name__)
+
+
+class EmailDeliveryUnavailable(APIException):
+    """503 error raised in production if SMTP rejects email dispatch."""
+
+    status_code = 503
+    default_detail = "Email delivery service is temporarily unavailable. Please try again later."
+    default_code = "email_delivery_unavailable"
 
 
 def generate_otp_code():
@@ -48,23 +57,38 @@ def issue_otp(purpose: str, target: str, expiry_minutes: int = 5) -> Verificatio
             is_verified=False,
         )
 
-    dispatch_otp(target=target, otp_code=otp_obj.otp_code, expiry_minutes=expiry_minutes)
+    delivered, delivery_error = dispatch_otp(
+        target=target,
+        otp_code=otp_obj.otp_code,
+        expiry_minutes=expiry_minutes,
+    )
+    otp_obj.delivery_succeeded = delivered
+    otp_obj.delivery_error = delivery_error
     return otp_obj
 
 
-def dispatch_otp(target: str, otp_code: str, expiry_minutes: int = 5):
-    """Send OTP via official SMTP email (for emails) or log SMS gateway hook (for phones)."""
+def dispatch_otp(target: str, otp_code: str, expiry_minutes: int = 5) -> tuple[bool, str | None]:
+    """Send OTP via SMTP email or log SMS hook; falls back gracefully when DEBUG=True."""
     if "@" in target:
-        send_mail(
-            subject="CarLelo Verification Code",
-            message=f"Your CarLelo verification OTP is {otp_code}. Valid for {expiry_minutes} minutes.",
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[target],
-            fail_silently=False,
-        )
-    else:
-        # SMS provider integration point (Twilio / MSG91)
-        logger.info("SMS OTP dispatched to phone ending in %s", target[-4:])
+        try:
+            send_mail(
+                subject="CarLelo Verification Code",
+                message=f"Your CarLelo verification OTP is {otp_code}. Valid for {expiry_minutes} minutes.",
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[target],
+                fail_silently=False,
+            )
+            return True, None
+        except (smtplib.SMTPException, OSError) as exc:
+            logger.warning("Email OTP delivery failed for %s: %s", target, exc)
+            if settings.DEBUG:
+                return False, str(exc)
+            raise EmailDeliveryUnavailable() from exc
+    # SMS provider integration point (Twilio / MSG91)
+    logger.info("SMS OTP dispatched to phone ending in %s", target[-4:])
+    if settings.DEBUG:
+        return False, "SMS gateway not configured in local dev"
+    return True, None
 
 
 def verify_otp_code(purpose: str, target: str, otp_code: str) -> VerificationOTP:

@@ -28,7 +28,15 @@ import type {
 
 export const authApi = {
   registerStart: (payload: { channel: 'email' | 'phone'; value: string; role: 'buyer' | 'seller' }) =>
-    apiRequest<{ flow_token: string; primary_channel: string; next_step: string; detail: string }>(
+    apiRequest<{
+      flow_token: string;
+      primary_channel: string;
+      next_step: string;
+      detail: string;
+      dev_sms_otp?: string;
+      dev_email_otp?: string;
+      email_warning?: string;
+    }>(
       '/auth/register/start/',
       { method: 'POST', body: JSON.stringify(payload), auth: false }
     ),
@@ -40,7 +48,15 @@ export const authApi = {
     ),
 
   addSecondary: (payload: { flow_token: string; value: string }) =>
-    apiRequest<{ flow_token: string; secondary_channel: string; next_step: string; detail: string }>(
+    apiRequest<{
+      flow_token: string;
+      secondary_channel: string;
+      next_step: string;
+      detail: string;
+      dev_sms_otp?: string;
+      dev_email_otp?: string;
+      email_warning?: string;
+    }>(
       '/auth/register/add-secondary/',
       { method: 'POST', body: JSON.stringify(payload), auth: false }
     ),

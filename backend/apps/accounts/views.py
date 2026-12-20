@@ -32,6 +32,20 @@ from apps.accounts.services import (
 )
 
 
+def _attach_dev_otp_info(payload: dict, channel: str, otp_obj: VerificationOTP) -> dict:
+    """Include local dev OTP fallback fields only when DEBUG=True and real delivery did not complete."""
+    if not settings.DEBUG:
+        return payload
+    if channel == RegistrationFlow.Channel.PHONE:
+        payload["dev_sms_otp"] = otp_obj.otp_code
+    elif channel == RegistrationFlow.Channel.EMAIL and not getattr(otp_obj, "delivery_succeeded", True):
+        payload["dev_email_otp"] = otp_obj.otp_code
+        payload["email_warning"] = (
+            "SMTP provider rejected email delivery (e.g., Gmail daily limit exceeded). Using Dev OTP fallback."
+        )
+    return payload
+
+
 class RegisterStartAPIView(APIView):
     """Start registration with either Email or Phone (OTP sent to primary channel)."""
 
@@ -50,7 +64,7 @@ class RegisterStartAPIView(APIView):
             if channel == RegistrationFlow.Channel.EMAIL
             else VerificationOTP.Purpose.REGISTER_PHONE
         )
-        issue_otp(purpose=purpose, target=value)
+        otp_obj = issue_otp(purpose=purpose, target=value)
 
         flow = RegistrationFlow.objects.create(
             role=role,
@@ -59,15 +73,17 @@ class RegisterStartAPIView(APIView):
             phone=value if channel == RegistrationFlow.Channel.PHONE else None,
         )
 
-        return Response(
+        payload = _attach_dev_otp_info(
             {
                 "flow_token": str(flow.flow_token),
                 "primary_channel": channel,
                 "next_step": "verify_primary_otp",
                 "detail": f"OTP sent to your {channel}.",
             },
-            status=status.HTTP_200_OK,
+            channel,
+            otp_obj,
         )
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 class RegisterVerifyPrimaryAPIView(APIView):
@@ -122,7 +138,7 @@ class RegisterAddSecondaryAPIView(APIView):
             flow.email = email
             flow.email_verified = False
             flow.save(update_fields=["email", "email_verified"])
-            issue_otp(VerificationOTP.Purpose.REGISTER_EMAIL, email)
+            otp_obj = issue_otp(VerificationOTP.Purpose.REGISTER_EMAIL, email)
         else:
             if not flow.email_verified:
                 return Response({"detail": "Verify your email OTP first."}, status=status.HTTP_400_BAD_REQUEST)
@@ -132,17 +148,19 @@ class RegisterAddSecondaryAPIView(APIView):
             flow.phone = phone
             flow.phone_verified = False
             flow.save(update_fields=["phone", "phone_verified"])
-            issue_otp(VerificationOTP.Purpose.REGISTER_PHONE, phone)
+            otp_obj = issue_otp(VerificationOTP.Purpose.REGISTER_PHONE, phone)
 
-        return Response(
+        payload = _attach_dev_otp_info(
             {
                 "flow_token": str(flow.flow_token),
                 "secondary_channel": secondary,
                 "next_step": "verify_secondary_otp",
                 "detail": f"OTP sent to your {secondary}.",
             },
-            status=status.HTTP_200_OK,
+            secondary,
+            otp_obj,
         )
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 class RegisterVerifySecondaryAPIView(APIView):

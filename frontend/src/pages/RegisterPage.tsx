@@ -31,6 +31,19 @@ export function RegisterPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const formatOtpMessage = (res: {
+    detail: string;
+    dev_sms_otp?: string;
+    dev_email_otp?: string;
+    email_warning?: string;
+  }) => {
+    if (res.dev_sms_otp) return `${res.detail} (Dev SMS OTP: ${res.dev_sms_otp})`;
+    if (res.dev_email_otp) {
+      return `${res.email_warning || 'SMTP email blocked.'} (Dev Email OTP: ${res.dev_email_otp})`;
+    }
+    return res.detail;
+  };
+
   const handleStart = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -38,7 +51,7 @@ export function RegisterPage() {
     try {
       const res = await authApi.registerStart({ channel, value: primaryValue.trim(), role });
       setFlowToken(res.flow_token);
-      setInfo(res.detail);
+      setInfo(formatOtpMessage(res));
       setStep('verify_primary');
     } catch (err: any) {
       setError(err.message);
@@ -69,7 +82,7 @@ export function RegisterPage() {
     setLoading(true);
     try {
       const res = await authApi.addSecondary({ flow_token: flowToken, value: secondaryValue.trim() });
-      setInfo(res.detail);
+      setInfo(formatOtpMessage(res));
       setStep('verify_secondary');
     } catch (err: any) {
       setError(err.message);
